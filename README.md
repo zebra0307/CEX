@@ -109,7 +109,15 @@ Generate `JWT_SECRET` locally and paste it directly into Railway's variable edit
 node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 ```
 
-The backend currently defines development/watch commands (`tsx watch`) but no production build/start scripts. Do not use `npm run dev:all` as a production start command. Before deploying, add production build/start commands for the API, matching engine worker, and database worker, and ensure the schema SQL is included in the deployed build. Run the migration once before serving traffic; the current migration script uses `tsx`, a development dependency, so the migration environment must include it or use a compiled migration runner. The seed script intentionally refuses to run when `NODE_ENV=production`; create production accounts through registration.
+The backend build compiles TypeScript and copies the schema SQL into `dist`. For Railway, set the build command to `npm ci --include=dev && npm run build` so the TypeScript compiler is available even when `NODE_ENV=production`. Use one API service and two worker services, each with root directory `backend`:
+
+| Railway service | Start command |
+| --- | --- |
+| API (public) | `npm run start:api` |
+| Matching engine (private) | `npm run start:engine` |
+| Database worker (private) | `npm run start:db` |
+
+Set the same database, Redis, and JWT variables on all three services. Set the API health check to `/health`; Railway provides `PORT`. Configure `npm run db:migrate:prod` as a pre-deploy command on only one service so the migration runs once. The seed script intentionally refuses to run when `NODE_ENV=production`; create production accounts through registration. Do not use `npm run dev:all` as a production start command.
 
 For browser authentication, use frontend and API custom domains under the same parent domain (for example `app.example.com` and `api.example.com`). The session cookie uses `SameSite=Lax`; Vercel and Railway default domains are cross-site and may prevent the browser from sending the cookie on API requests.
 
